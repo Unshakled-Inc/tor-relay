@@ -18,6 +18,8 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-24.04
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: scan published latest with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
