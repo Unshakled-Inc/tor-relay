@@ -1,0 +1,8 @@
+# Each entry needs a reason and an expiry. Trivy fails the scan again once
+# the expiry passes, so a stale entry cannot hide a finding for long.
+
+# OpenSSL QUIC denial of service. Tor does not use QUIC; relay and bridge TLS
+# run over TCP. The fix (3.5.10-1~deb13u1) was not in trixie-security as of
+# 2026-12-04. Weekly builds run without cache and pick it up once Debian ships it.
+CVE-2026-107494 exp:2026-12-19
+CVE-2026-124709 exp:2026-12-19
