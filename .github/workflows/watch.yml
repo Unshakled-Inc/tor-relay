@@ -29,41 +29,46 @@ jobs:
             echo "version=$current" >> "$GITHUB_OUTPUT"
           fi
 
+  # main only accepts changes through a pull request with passing checks, so
+  # the bump goes to a branch and a PR. Merging it pushes VERSION to main,
+  # which triggers release.yml.
   bump:
     needs: check
     if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: update VERSION
+      - name: open or refresh the bump pull request
         run: |
-          printf '%s\n' "${{ needs.check.outputs.version }}" > VERSION
-      - name: commit and push
-        run: |
+          branch="bot/tor-$VERSION"
+          existing="$(gh pr list --state open --head "$branch" --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            echo "PR #$existing already open for tor $VERSION"
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          printf '%s\n' "$VERSION" > VERSION
           git add VERSION
-          git commit -m "build: tor ${{ needs.check.outputs.version }}"
-          git push origin HEAD:main
-
-  release:
-    needs: [check, bump]
-    if: needs.check.outputs.changed == 'true'
-    permissions:
-      contents: write
-      packages: write
-      id-token: write
-    uses: ./.github/workflows/build.yml
-    with:
-      tor_version: ${{ needs.check.outputs.version }}
-      push: true
-      no_cache: false
-    secrets: inherit
+          git commit -m "build: tor $VERSION"
+          git push --force origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "build: tor $VERSION" \
+            --body "Tor $VERSION is on dist.torproject.org with a published signature. Merging this pushes VERSION to main, and release.yml builds, scans and publishes the image."
+          gh workflow run ci.yml --ref "$branch"
 
   heartbeat:
-    needs: [check, bump, release]
+    needs: [check, bump]
     if: ${{ always() && !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     steps:
@@ -78,7 +83,7 @@ jobs:
           fi
 
   notify:
-    needs: [check, bump, release]
+    needs: [check, bump]
     if: ${{ always() && contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     permissions:
@@ -87,6 +92,7 @@ jobs:
       - name: open an issue
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           existing="$(gh issue list --state open \
             --search 'Scheduled watch failed in:title' \
