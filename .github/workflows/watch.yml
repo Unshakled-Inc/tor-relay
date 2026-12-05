@@ -30,12 +30,15 @@ jobs:
           fi
 
   # main only accepts changes through a pull request with passing checks, so
-  # the bump goes to a branch and a PR. Merging it pushes VERSION to main,
-  # which triggers release.yml.
+  # the bump goes to a branch and a PR. A patch release in the current series
+  # (0.4.9.17 to 0.4.9.18) is merged here once CI passes, then released. A new
+  # series (0.4.9 to 0.4.10) can change options and defaults, so that PR waits
+  # for a person; merging it pushes VERSION to main, which triggers release.yml.
   bump:
     needs: check
     if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: write
       pull-requests: write
@@ -43,29 +46,70 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.check.outputs.version }}
+      BRANCH: bot/tor-${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: open or refresh the bump pull request
         run: |
-          branch="bot/tor-$VERSION"
-          existing="$(gh pr list --state open --head "$branch" --json number --jq '.[0].number')"
-          if [ -n "$existing" ]; then
-            echo "PR #$existing already open for tor $VERSION"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          printf '%s\n' "$VERSION" > VERSION
-          git add VERSION
-          git commit -m "build: tor $VERSION"
-          git push --force origin "$branch"
-          gh pr create \
-            --base main \
-            --head "$branch" \
-            --title "build: tor $VERSION" \
-            --body "Tor $VERSION is on dist.torproject.org with a published signature. Merging this pushes VERSION to main, and release.yml builds, scans and publishes the image."
-          gh workflow run ci.yml --ref "$branch"
+          # main requires the branch to be up to date, so rebuild it from main
+          # whenever main has moved on. Pushes with GITHUB_TOKEN do not start CI,
+          # so dispatch it after every push.
+          if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null \
+            && git fetch -q origin "$BRANCH" \
+            && git merge-base --is-ancestor origin/main FETCH_HEAD; then
+            echo "$BRANCH is up to date with main"
+          else
+            git switch -c "$BRANCH"
+            printf '%s\n' "$VERSION" > VERSION
+            git add VERSION
+            git commit -m "build: tor $VERSION"
+            git push --force origin "$BRANCH"
+            gh workflow run ci.yml --ref "$BRANCH"
+          fi
+          existing="$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number')"
+          if [ -z "$existing" ]; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "build: tor $VERSION" \
+              --body "Tor $VERSION is on dist.torproject.org with a published signature. Patch releases in the current series are merged and released automatically once CI passes. A new series waits for a manual merge, which triggers release.yml."
+          fi
+      - name: decide whether to merge automatically
+        id: series
+        run: |
+          current="$(git show origin/main:VERSION)"
+          if [ "${current%.*}" = "${VERSION%.*}" ]; then
+            echo "auto=true" >> "$GITHUB_OUTPUT"
+            echo "$current to $VERSION is a patch release, merging automatically"
+          else
+            echo "auto=false" >> "$GITHUB_OUTPUT"
+            echo "$current to $VERSION is a new series, leaving the PR for review"
+          fi
+      - name: wait for CI on the bump branch
+        if: steps.series.outputs.auto == 'true'
+        run: |
+          head="$(git ls-remote --heads origin "$BRANCH" | cut -f1)"
+          for _ in $(seq 1 30); do
+            run_id="$(gh run list --workflow ci.yml --branch "$BRANCH" --commit "$head" \
+              --limit 1 --json databaseId --jq '.[0].databaseId')"
+            [ -n "$run_id" ] && break
+            sleep 10
+          done
+          if [ -z "$run_id" ]; then
+            echo "no CI run found for $BRANCH at $head" >&2
+            exit 1
+          fi
+          gh run watch "$run_id" --exit-status --interval 30
+      - name: merge and release
+        if: steps.series.outputs.auto == 'true'
+        run: |
+          gh pr merge "$BRANCH" --squash --delete-branch
+          # A merge made with GITHUB_TOKEN does not trigger release.yml.
+          gh workflow run release.yml --ref main
 
   heartbeat:
     needs: [check, bump]

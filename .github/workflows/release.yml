@@ -1,6 +1,9 @@
 name: release
 
 on:
+  # watch.yml dispatches this after merging a Tor patch bump, because a merge
+  # made with GITHUB_TOKEN does not trigger the push event.
+  workflow_dispatch:
   push:
     branches:
       - main
