@@ -162,7 +162,10 @@ jobs:
             repo="$1"
             file="$2"
             current="$(cat "$file")"
-            latest="$(git ls-remote --tags --refs --sort=-v:refname "$repo" | awk -F/ '{print $NF}' | head -1)"
+            # Only plain version tags. lyrebird still carries legacy obfs4proxy-* tags,
+            # which would otherwise sort above every numeric release.
+            latest="$(git ls-remote --tags --refs "$repo" | awk -F/ '{print $NF}' \
+              | grep -E '^v?[0-9]+(\.[0-9]+)+$' | sort -V | tail -1)"
             if [ -z "$latest" ]; then
               echo "could not read tags for $repo" >&2
               return 0
