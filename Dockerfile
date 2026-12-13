@@ -4,7 +4,7 @@ ARG WEBTUNNEL_VERSION
 
 # Tor is compiled from the signed upstream tarball, never from distro packages.
 # The base is pinned by digest so a rebuild cannot silently pick up a new image.
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS tor-build
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS tor-build
 ARG TOR_VERSION
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -153,7 +153,7 @@ HEALTHCHECK --interval=60s --timeout=5s --start-period=120s CMD ["/usr/local/bin
 
 # The debug variant adds nyx on top of the same tor and pluggable transport
 # binaries. It uses the same pinned Debian base as the builder.
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS debug
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS debug
 ARG TOR_VERSION
 ARG REVISION=unknown
 
