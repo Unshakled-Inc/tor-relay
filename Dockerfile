@@ -99,10 +99,12 @@ RUN set -eu; \
 
 WORKDIR /src/lyrebird
 
-# lyrebird 0.10.0 pins golang.org/x/net v0.59.0 and github.com/pion/dtls/v3
-# v3.1.5, which have CRITICAL and HIGH advisories fixed in x/net v0.62.0 and
-# dtls v3.1.14. Bump them at build time until upstream releases a new tag.
-RUN go get golang.org/x/net@v0.62.0 github.com/pion/dtls/v3@v3.1.16 && \
+# lyrebird 0.10.0 pins golang.org/x/net v0.59.0, github.com/pion/dtls/v3
+# v3.1.5 and github.com/klauspost/compress v1.19.2, which have CRITICAL and HIGH
+# advisories fixed in x/net v0.62.0, dtls v3.1.14 and compress v1.20.2. Bump
+# them at build time until upstream releases a new tag.
+RUN go get golang.org/x/net@v0.62.0 github.com/pion/dtls/v3@v3.1.16 \
+      github.com/klauspost/compress@v1.20.2 && \
     CGO_ENABLED=0 go build -trimpath \
       -ldflags "-s -w -X main.lyrebirdVersion=${LYREBIRD_VERSION}" \
       -o /pt/lyrebird ./cmd/lyrebird
