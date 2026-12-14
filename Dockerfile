@@ -67,7 +67,7 @@ RUN chmod +x /src/collect-libs.sh \
  && chmod 0700 /var/lib/tor
 
 # torinit is a static Go binary. No cgo, no external modules.
-FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS torinit-build
+FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS torinit-build
 ARG TORINIT_VERSION=dev
 
 WORKDIR /src
@@ -81,7 +81,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
 
 # lyrebird is the obfs4 pluggable transport. The tag is pinned in
 # LYREBIRD_VERSION and the main package path is ./cmd/lyrebird.
-FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS pt-build
+FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS pt-build
 ARG LYREBIRD_VERSION
 ARG LYREBIRD_COMMIT
 ARG WEBTUNNEL_VERSION
