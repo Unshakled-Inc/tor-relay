@@ -19,21 +19,22 @@ Both transports are pinned by tag and by commit. The Dockerfile clones the
 tag and fails the build unless `HEAD` equals the pinned commit. A moved tag
 therefore cannot silently change the binary.
 
-| Transport | Tag | Commit | Tag type |
-| --- | --- | --- | --- |
-| lyrebird | `0.10.0` | `59ac7e400c384773f5584dbe366516ad04a33d9f` | annotated |
-| webtunnel | `v0.0.7` | `11334a222c1beeb45759d436b7aef963a10600b2` | lightweight |
+| Transport | Tag | Commit |
+| --- | --- | --- |
+| lyrebird | `0.10.2` | `0b5d00a0abb2ba558b242713be19a96b377a64fd` |
+| webtunnel | `v0.0.7` | `11334a222c1beeb45759d436b7aef963a10600b2` |
 
-The commits were obtained on 2026-11-17 with:
+The lyrebird commit was obtained on 2026-12-27 from the `Origin.Hash` field of
+the Go module proxy record for the tag. The webtunnel commit was obtained on
+2026-11-17 with `git ls-remote`. To look up either one from upstream:
 
 ```
-git ls-remote --tags https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird.git 'refs/tags/0.10.0*'
+git ls-remote --tags https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird.git 'refs/tags/0.10.2*'
 git ls-remote --tags https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/webtunnel.git 'refs/tags/v0.0.7*'
 ```
 
-For the annotated lyrebird tag, the `^{}` line is the commit that the tag
-resolves to. For the lightweight webtunnel tag, the single line is the
-commit.
+For an annotated tag, the `^{}` line is the commit that the tag resolves to.
+For a lightweight tag, the single line is the commit.
 
 The versions are in `LYREBIRD_VERSION` and `WEBTUNNEL_VERSION`; the commits
 are in `LYREBIRD_COMMIT` and `WEBTUNNEL_COMMIT`. To update a transport,
@@ -43,14 +44,6 @@ and commit disagree.
 The transport builds run with `GOFLAGS=-mod=readonly` and
 `GOTOOLCHAIN=local`, so a missing `go.sum` entry or a toolchain download
 fails the build instead of silently changing the build inputs.
-
-### Dependency override
-
-lyrebird 0.10.0 pins `golang.org/x/net` v0.59.0. Two HIGH advisories,
-CVE-2026-78661 and CVE-2026-78669, are fixed in v0.62.0. The build runs
-`go get golang.org/x/net@v0.62.0` in the cloned lyrebird source before
-compiling. Remove the override when an upstream lyrebird tag pins v0.62.0 or
-newer.
 
 ## Go modules
 
