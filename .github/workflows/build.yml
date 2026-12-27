@@ -522,9 +522,18 @@ jobs:
             docker.io/unshakled/tor-relay:latest-debug \
             ghcr.io/unshakled-inc/tor-relay:latest \
             ghcr.io/unshakled-inc/tor-relay:latest-debug; do
-            cosign verify "$ref" \
+            # Docker Hub can take minutes to list a signature it has accepted.
+            attempt=1
+            until cosign verify "$ref" \
               --certificate-identity 'https://github.com/Unshakled-Inc/tor-relay/.github/workflows/build.yml@refs/heads/main' \
-              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com; do
+              if [ "$attempt" -ge 20 ]; then
+                echo "no valid signature for $ref after $attempt attempts" >&2
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              sleep 30
+            done
           done
       - name: assert provenance
         run: |
